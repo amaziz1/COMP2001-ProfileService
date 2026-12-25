@@ -1,0 +1,344 @@
+openapi: 3.0.0
+
+info:
+  title: Country Trust Trail ProfileService API
+  description: >
+    REST API for managing Country Trust Trail user profiles,
+    locations and preferred activities.
+    Authentication uses the University Authenticator and JWT Bearer tokens.
+  version: 1.0.0
+
+servers:
+  - url: /api
+    description: Local Connexion API
+
+tags:
+  - name: Profiles
+    description: User profile management
+  - name: Locations
+    description: Available user locations
+  - name: Activities
+    description: Available and preferred activities
+
+components:
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      x-bearerInfoFunc: profiles.connexion_bearer_info
+      description: Enter your JWT access token.
+
+  schemas:
+
+    ProfileCreate:
+      type: object
+      required:
+        - authenticator_user_id
+        - username
+        - email
+        - first_name
+        - last_name
+        - location_id
+        - measurement_units
+      properties:
+        authenticator_user_id:
+          type: string
+          maxLength: 100
+        username:
+          type: string
+          maxLength: 50
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        first_name:
+          type: string
+          maxLength: 50
+        last_name:
+          type: string
+          maxLength: 50
+        about_me:
+          type: string
+          nullable: true
+          maxLength: 500
+        location_id:
+          type: integer
+        height:
+          type: number
+          nullable: true
+        weight:
+          type: number
+          nullable: true
+        birthday:
+          type: string
+          format: date
+          nullable: true
+        measurement_units:
+          type: string
+          maxLength: 10
+        activity_time_preference:
+          type: string
+          nullable: true
+          maxLength: 30
+
+    ProfileUpdate:
+      type: object
+      properties:
+        about_me:
+          type: string
+          nullable: true
+          maxLength: 500
+        height:
+          type: number
+          nullable: true
+        weight:
+          type: number
+          nullable: true
+        activity_time_preference:
+          type: string
+          nullable: true
+          maxLength: 30
+
+    PreferredActivities:
+      type: object
+      required:
+        - activity_ids
+      properties:
+        activity_ids:
+          type: array
+          items:
+            type: integer
+          uniqueItems: true
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+
+  parameters:
+
+    UserID:
+      name: user_id
+      in: path
+      required: true
+      description: Internal user profile UUID
+      schema:
+        type: string
+        format: uuid
+
+paths:
+
+  /profiles:
+
+    post:
+      operationId: profiles.create_profile
+      tags:
+        - Profiles
+      summary: Create a user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              x-body-name: data
+              $ref: '#/components/schemas/ProfileCreate'
+      responses:
+        '201':
+          description: Profile created successfully
+        '400':
+          description: Invalid profile information
+        '500':
+          description: Database error
+
+  /profiles/{user_id}:
+
+    get:
+      operationId: profiles.get_profile
+      tags:
+        - Profiles
+      summary: Retrieve a user profile and preferred activities
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200':
+          description: Profile retrieved successfully
+        '400':
+          description: Invalid user ID
+        '401':
+          description: Missing, invalid or expired JWT
+        '403':
+          description: Authenticated user is not authorised to access this profile
+        '404':
+          description: Profile not found
+        '500':
+          description: Internal server error
+
+    put:
+      operationId: profiles.update_profile
+      tags:
+        - Profiles
+      summary: Update permitted profile fields
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              x-body-name: data
+              $ref: '#/components/schemas/ProfileUpdate'
+      responses:
+        '200':
+          description: Profile updated successfully
+        '400':
+          description: Invalid update information
+        '401':
+          description: Missing, invalid or expired JWT
+        '403':
+          description: Authenticated user is not authorised to access this profile
+        '404':
+          description: Profile not found
+        '500':
+          description: Internal server error
+
+    delete:
+      operationId: profiles.delete_profile
+      tags:
+        - Profiles
+      summary: Delete a user profile
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200':
+          description: Profile deleted successfully
+        '400':
+          description: Invalid user ID
+        '401':
+          description: Missing, invalid or expired JWT
+        '403':
+          description: Authenticated user is not authorised to access this profile
+        '404':
+          description: Profile not found
+        '500':
+          description: Internal server error
+
+  /locations:
+
+    get:
+      operationId: profiles.get_locations
+      tags:
+        - Locations
+      summary: Retrieve available locations
+      responses:
+        '200':
+          description: Locations retrieved successfully
+
+  /activities:
+
+    get:
+      operationId: profiles.get_activities
+      tags:
+        - Activities
+      summary: Retrieve available activities
+      responses:
+        '200':
+          description: Activities retrieved successfully
+
+
+  /profiles/{user_id}/activities:
+
+    get:
+      operationId: profiles.get_profile_activities_api
+      tags:
+        - Activities
+      summary: Retrieve a user's preferred activities
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200':
+          description: Preferred activities retrieved
+        '400':
+          description: Invalid user ID
+        '401':
+          description: Missing, invalid or expired JWT
+        '403':
+          description: Authenticated user is not authorised to access this profile
+        '404':
+          description: Profile not found
+        '500':
+          description: Internal server error
+
+    put:
+      operationId: profiles.replace_profile_activities_api
+      tags:
+        - Activities
+      summary: Replace a user's preferred activities
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              x-body-name: data
+              $ref: '#/components/schemas/PreferredActivities'
+      responses:
+        '200':
+          description: Preferred activities updated
+        '400':
+          description: Invalid activity IDs
+        '401':
+          description: Missing, invalid or expired JWT
+        '403':
+          description: Authenticated user is not authorised to access this profile
+        '404':
+          description: Profile not found
+        '500':
+          description: Internal server error
+
+  /auth/login:
+    post:
+      operationId: "profiles.login"
+      tags:
+        - "Authentication"
+      summary: "Authenticate a user"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+      responses:
+        "200":
+          description: "Authentication successful"
+        "400":
+          description: "Invalid request"
+        "401":
+          description: "Invalid credentials"
+        "404":
+          description: "Profile not found"
+        "503":
+          description: "Authenticator unavailable"
